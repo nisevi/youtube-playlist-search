@@ -1,0 +1,54 @@
+name: Dependabot rebase
+
+# master requires branches to be up to date before merging. When two
+# Dependabot pull requests are open and one merges, the other falls behind
+# and its auto-merge waits until it is rebased. This asks Dependabot to
+# rebase every Dependabot pull request that is behind master.
+#
+# The comment must come from a user: Dependabot ignores commands posted by
+# github-actions[bot]. DEPENDABOT_REBASE_TOKEN is a fine-grained personal
+# access token of the repository owner with "Pull requests: Read and write".
+#
+# Merges made by auto-merge use GITHUB_TOKEN and do not trigger push
+# workflows, so this also runs every hour.
+
+on:
+  push:
+    branches: [master]
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Pull request number to rebase regardless of its state (optional)
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  rebase:
+    if: github.repository == 'nisevi/youtube-playlist-search'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ask Dependabot to rebase pull requests that are behind
+        env:
+          GH_TOKEN: ${{ secrets.DEPENDABOT_REBASE_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          FORCED_PR: ${{ inputs.pr }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::DEPENDABOT_REBASE_TOKEN secret is not set; Dependabot ignores rebase requests from github-actions[bot]."
+            exit 1
+          fi
+          if [ -n "$FORCED_PR" ]; then
+            prs="$FORCED_PR"
+          else
+            prs=$(gh pr list --author app/dependabot --state open \
+              --json number,mergeStateStatus \
+              --jq '.[] | select(.mergeStateStatus == "BEHIND") | .number')
+          fi
+          for pr in $prs; do
+            echo "Requesting rebase of #$pr"
+            gh pr comment "$pr" --body "@dependabot rebase"
+          done
