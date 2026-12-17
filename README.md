@@ -1,129 +1,91 @@
 [![npm version](https://badge.fury.io/js/youtube-playlist-search.svg)](https://badge.fury.io/js/youtube-playlist-search)
+[![CI](https://github.com/nisevi/youtube-playlist-search/actions/workflows/ci.yml/badge.svg)](https://github.com/nisevi/youtube-playlist-search/actions/workflows/ci.yml)
 [![FOSSA Status](https://app.fossa.io/api/projects/git%2Bgithub.com%2Fnisevi%2Fyoutube-playlist-search.svg?type=shield)](https://app.fossa.io/projects/git%2Bgithub.com%2Fnisevi%2Fyoutube-playlist-search?ref=badge_shield)
 
 # youtube-playlist-search
 
-Searches over title and description of videos in an specific playlist.
+Searches over the title and description of the videos in a specific YouTube playlist.
 
-This library was born as a need for retrieving info from a specific YouTuBe playlist and search over their results.
+The library fetches the playlist through the [playlistItems YouTube Data API](https://developers.google.com/youtube/v3/docs/playlistItems) and filters the videos locally: a video matches when its title **or** its description contains the search term (case-insensitive, plain text, no regex).
+
+Zero dependencies. Works in Node.js 18+ and in modern browsers (it uses the global `fetch`).
 
 # Installation
 
-`yarn add youtube-playlist-search`
+```sh
+npm install youtube-playlist-search
+```
 
-or
-
-`npm install youtube-playlist-search`
-
-# Supported parameters
-
-  - key
-    - Your API key from [Google developer console](https://console.developers.google.com/apis/credentials).
-      
-      This parameter is required.
-
-  - maxResults
-    - **unsigned integer**
-    
-      The **maxResults** parameter specifies the maximum number of items that should be returned in the result set. Acceptable values are 0 to 50, inclusive. The default value is 5.
-
-      Default value **30**.
-
-  - part
-    - **string**
-    
-      The **part** parameter specifies a comma-separated list of one or more **playlistItem** resource properties that the API response will include.
-      
-      If the parameter identifies a property that contains child properties, the child properties will be included in the response. For example, in a **playlistItem** resource, the **snippet** property contains numerous fields, including the **title**, **description**, **position**, and **resourceId** properties. As such, if you set **part=snippet**, the API response will contain all of those properties.
-      
-      The following list contains the part names that you can include in the parameter value and the [quota](https://developers.google.com/youtube/v3/getting-started#quota) cost for each part:
-      - **contentDetails**: 2
-      - **id**: 0
-      - **snippet**: 2
-      - **status**: 2
-
-      Default value **'snippet,contentDetails'**
-
-  - playlistId
-    - **string**
-    
-      The **playlistId** parameter specifies the unique ID of the playlist for which you want to retrieve playlist items. Note that even though this is an optional parameter, every request to retrieve playlist items must specify a value for either the id parameter or the playlistId parameter.
-
-      This parameter is required.
-
-  - pageToken
-    - **string**
-
-      The **pageToken** parameter identifies a specific page in the result set that should be returned. In an API response, the **nextPageToken** and **prevPageToken** properties identify other pages that could be retrieved.
-
-These parameters are based on the ones specified for the [playlistItem YouTuBe API](https://developers.google.com/youtube/v3/docs/playlistItems), except from **key** (the API key that I'm using for making the request) and from **term** which I'm using for filtering the results that come in the response.
-
-# How to use it
-
-[Here](https://github.com/nisevi/scrums/blob/master/src/App.js) is an example of how I'm using it:
+# Usage
 
 ```javascript
-import _ from 'lodash';
-import YTSearch from 'youtube-playlist-search';
-import React, { Component } from 'react';
-import logo from './logo.svg';
-import './App.css';
-import SearchBar from './components/search_bar';
-import VideoList from './components/video_list';
-import VideoDetail from './components/video_detail';
+import search from 'youtube-playlist-search';
 
-class App extends Component {
-  constructor(props) {
-    super(props);
+const { items, pageInfo } = await search('retro', {
+  key: process.env.YT_API_KEY,
+  playlistId: 'PLH99prTh-VPqO7ld0o2Sny6bLxpf80Js0'
+});
 
-    this.state = {
-      videos: [],
-      selectedVideo: null
-    };
+console.log(items.map((video) => video.title));
+```
 
-    this.key = process.env.REACT_APP_YTB_API_KEY_DEV
-    if (process.env.NODE_ENV === 'production') {
-      this.key = process.env.REACT_APP_YTB_API_KEY_PROD
-    }
+Search the whole playlist instead of a single page:
 
-    this.params = {
-      part: 'snippet,contentDetails',
-      playlistId: 'PLH99prTh-VPqO7ld0o2Sny6bLxpf80Js0',
-      key: this.key
-    };
+```javascript
+const { items } = await search('retro', {
+  key: process.env.YT_API_KEY,
+  playlistId: 'PLH99prTh-VPqO7ld0o2Sny6bLxpf80Js0',
+  allPages: true,
+  maxResults: 50
+});
+```
 
-    this.videoSearch('')
-  }
+An empty term (`''`) returns every video of the page (or of the whole playlist with `allPages`).
 
-  videoSearch(term) {
-    YTSearch(term, this.params, (err, videos) => {
-      this.setState({
-        videos: videos,
-        selectedVideo: videos[0]
-      });
-    });
-  }
+The legacy callback style is still supported:
 
-  render() {
-    const videoSearch = _.debounce((term) => {this.videoSearch(term)}, 300);
-    return (
-      <div className="App">
-        <header className="App-header">
-          <img src={logo} className="App-logo" alt="logo" />
-          <h1 className="App-title">Welcome to React</h1>
-        </header>
-        <SearchBar onSearchTermChange={videoSearch}/>
-        <VideoDetail video={this.state.selectedVideo}/>
-        <VideoList
-          onVideoSelect={selectedVideo => this.setState({selectedVideo})}
-          videos={this.state.videos}/>
-      </div>
-    );
-  }
-}
+```javascript
+search('retro', options, (err, items, pageInfo) => {
+  if (err) return console.error(err);
+  console.log(items);
+});
+```
 
-export default App;
-``` 
+# Options
+
+| Option       | Type    | Default                    | Description |
+|--------------|---------|----------------------------|-------------|
+| `key`        | string  | —                          | **Required.** Your API key from the [Google developer console](https://console.developers.google.com/apis/credentials). |
+| `playlistId` | string  | —                          | **Required.** ID of the playlist to search. |
+| `maxResults` | number  | `30`                       | Items requested per page, `0` to `50`. The filter runs after fetching, so a page can return fewer matches. |
+| `part`       | string  | `'snippet,contentDetails'` | `playlistItem` parts to request. Must include `snippet`. Each part costs [quota](https://developers.google.com/youtube/v3/getting-started#quota). |
+| `pageToken`  | string  | —                          | Page to fetch, taken from `pageInfo.nextPageToken` / `prevPageToken` of a previous call. |
+| `allPages`   | boolean | `false`                    | Follow `nextPageToken` and search the entire playlist. Each page is one API request. |
+| `maxPages`   | number  | unlimited                  | Upper bound on pages fetched when `allPages` is `true`. |
+
+# Result
+
+The promise resolves to `{ items, pageInfo }`.
+
+Each item has: `id`, `link`, `kind`, `etag`, `publishedAt`, `channelId`, `channelTitle`, `title`, `description`, `thumbnails`, `playlistId`, `position`.
+
+`pageInfo` has: `totalResults`, `resultsPerPage`, `nextPageToken`, `prevPageToken`, `pagesFetched`.
+
+Errors from the API reject the promise with an `Error` whose `message` is the API message, plus `status` (HTTP status) and `details` (the raw API error object).
+
+TypeScript types are included.
+
+# Migrating from 1.x
+
+- The package is now ESM-only and requires Node.js 18+. Use `import search from 'youtube-playlist-search'`.
+- The function returns a promise resolving to `{ items, pageInfo }`. Callbacks still receive `(err, items, pageInfo)` as before.
+- The search term is matched as plain text. In 1.x it was used as a regular expression, so terms like `c++` threw an error and consecutive matches could be skipped.
+- The title and description are matched separately, so a match can no longer span the end of the title and the start of the description.
+- A `part` without `snippet` now rejects with a clear error instead of crashing.
+- New `allPages` and `maxPages` options.
 
 ## License
+
+MIT
+
 [![FOSSA Status](https://app.fossa.io/api/projects/git%2Bgithub.com%2Fnisevi%2Fyoutube-playlist-search.svg?type=large)](https://app.fossa.io/projects/git%2Bgithub.com%2Fnisevi%2Fyoutube-playlist-search?ref=badge_large)
