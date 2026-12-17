@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>YouTube playlist search example</title>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --fg: #1a1a1a;
+      --muted: #555555;
+      --border: #767676;
+      --accent: #0b57d0;
+      --accent-fg: #ffffff;
+      --error: #b3261e;
+      --card: #f4f4f4;
+      color-scheme: light dark;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #121212;
+        --fg: #eeeeee;
+        --muted: #b8b8b8;
+        --border: #8a8a8a;
+        --accent: #8ab4f8;
+        --accent-fg: #0b1a33;
+        --error: #f2b8b5;
+        --card: #1e1e1e;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font: 16px/1.5 system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+    }
+    main { max-width: 52rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+    h1 { font-size: 1.6rem; margin: 0 0 .25rem; }
+    .lead { color: var(--muted); margin: 0 0 1.5rem; }
+    form { display: grid; gap: 1rem; grid-template-columns: 1fr 1fr; align-items: end; }
+    .field { display: grid; gap: .25rem; }
+    .full { grid-column: 1 / -1; }
+    label { font-weight: 600; }
+    .hint { color: var(--muted); font-size: .875rem; }
+    input[type="text"], input[type="password"], input[type="search"] {
+      font: inherit;
+      color: inherit;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: .6rem .75rem;
+      min-height: 44px;
+      width: 100%;
+    }
+    .check { display: flex; gap: .5rem; align-items: center; min-height: 44px; }
+    .check input { width: 1.25rem; height: 1.25rem; margin: 0; }
+    button {
+      font: inherit;
+      font-weight: 600;
+      min-height: 44px;
+      padding: .6rem 1.25rem;
+      border: 0;
+      border-radius: 6px;
+      background: var(--accent);
+      color: var(--accent-fg);
+      cursor: pointer;
+    }
+    button[aria-busy="true"] { cursor: progress; }
+    :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+    #status { margin: 1.5rem 0 .5rem; min-height: 1.5em; }
+    #status.error { color: var(--error); font-weight: 600; }
+    ol { list-style: none; padding: 0; margin: 0; display: grid; gap: .75rem; }
+    li {
+      display: grid;
+      grid-template-columns: 120px 1fr;
+      gap: .75rem;
+      background: var(--card);
+      border-radius: 8px;
+      padding: .75rem;
+    }
+    li img { width: 120px; height: 68px; object-fit: cover; border-radius: 4px; background: var(--border); }
+    li a { color: var(--accent); font-weight: 600; text-underline-offset: 2px; }
+    li p { margin: .25rem 0 0; color: var(--muted); font-size: .875rem;
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    @media (max-width: 36rem) {
+      form { grid-template-columns: 1fr; }
+      li { grid-template-columns: 1fr; }
+      li img { width: 100%; height: auto; aspect-ratio: 16 / 9; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>YouTube playlist search</h1>
+    <p class="lead">Example for <code>youtube-playlist-search</code>. Finds videos whose title or description contains the search text.</p>
+
+    <form id="search-form" novalidate>
+      <div class="field">
+        <label for="key">API key</label>
+        <input id="key" name="key" type="password" autocomplete="off" required aria-describedby="key-hint">
+        <span id="key-hint" class="hint">Your YouTube Data API v3 key. It stays in this page.</span>
+      </div>
+      <div class="field">
+        <label for="playlist">Playlist ID</label>
+        <input id="playlist" name="playlist" type="text" required spellcheck="false"
+               value="PLH99prTh-VPqO7ld0o2Sny6bLxpf80Js0" aria-describedby="playlist-hint">
+        <span id="playlist-hint" class="hint">The value after <code>list=</code> in the playlist URL.</span>
+      </div>
+      <div class="field full">
+        <label for="term">Search text</label>
+        <input id="term" name="term" type="search" aria-describedby="term-hint">
+        <span id="term-hint" class="hint">Leave empty to list every video.</span>
+      </div>
+      <div class="check">
+        <input id="all" name="all" type="checkbox" checked>
+        <label for="all">Search the whole playlist</label>
+      </div>
+      <div><button id="submit" type="submit">Search</button></div>
+    </form>
+
+    <p id="status" role="status" aria-live="polite"></p>
+    <ol id="results" aria-label="Matching videos"></ol>
+  </main>
+
+  <script type="module">
+    // When serving this repo locally, this imports the source next door.
+    // In your own page, use the published package instead, for example:
+    //   import search from 'https://cdn.jsdelivr.net/npm/youtube-playlist-search@2.0.0/+esm';
+    import search from '../../index.js';
+
+    const form = document.getElementById('search-form');
+    const status = document.getElementById('status');
+    const results = document.getElementById('results');
+    const button = document.getElementById('submit');
+
+    function setStatus(text, isError = false) {
+      status.textContent = text;
+      status.classList.toggle('error', isError);
+    }
+
+    function render(items) {
+      results.replaceChildren(...items.map((video) => {
+        const li = document.createElement('li');
+        const thumb = video.thumbnails && (video.thumbnails.medium || video.thumbnails.default);
+
+        const img = document.createElement('img');
+        img.alt = '';
+        img.loading = 'lazy';
+        if (thumb) img.src = thumb.url;
+
+        const body = document.createElement('div');
+        const link = document.createElement('a');
+        link.href = video.link;
+        link.textContent = video.title;
+        const desc = document.createElement('p');
+        desc.textContent = video.description || 'No description.';
+        body.append(link, desc);
+
+        li.append(img, body);
+        return li;
+      }));
+    }
+
+    let busy = false;
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (busy) return;
+      const key = form.key.value.trim();
+      const playlistId = form.playlist.value.trim();
+      const term = form.term.value.trim();
+
+      const missing = !key ? form.key : !playlistId ? form.playlist : null;
+      for (const input of [form.key, form.playlist]) input.removeAttribute('aria-invalid');
+      if (missing) {
+        missing.setAttribute('aria-invalid', 'true');
+        setStatus(`Error: enter the ${missing === form.key ? 'API key' : 'playlist ID'}.`, true);
+        missing.focus();
+        return;
+      }
+
+      busy = true;
+      button.setAttribute('aria-busy', 'true');
+      setStatus('Searching…');
+      try {
+        const { items, pageInfo } = await search(term, {
+          key, playlistId, maxResults: 50, allPages: form.all.checked
+        });
+        render(items);
+        const scope = form.all.checked
+          ? `in the whole playlist (${pageInfo.totalResults} videos)`
+          : 'in the first 50 videos';
+        setStatus(`${items.length} ${items.length === 1 ? 'video' : 'videos'} found ${scope}.`);
+      } catch (err) {
+        render([]);
+        setStatus(`Error${err.status ? ' ' + err.status : ''}: ${err.message}`, true);
+      } finally {
+        busy = false;
+        button.removeAttribute('aria-busy');
+      }
+    });
+  </script>
+</body>
+</html>
