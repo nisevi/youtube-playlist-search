@@ -39,7 +39,8 @@ function toVideo(item) {
 function apiError(result, res) {
   const err = result && result.error;
   const first = err && Array.isArray(err.errors) && err.errors[0];
-  const message = (first && first.message) || (err && err.message) ||
+  const raw = (first && first.message) || (err && err.message);
+  const message = (raw && String(raw).replace(/<[^>]*>/g, '').trim()) ||
     'YouTube API request failed with status ' + res.status;
   const error = new Error(message);
   error.status = res.status;

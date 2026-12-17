@@ -144,6 +144,16 @@ test('falls back to error.message when errors[] is missing', async () => {
   await assert.rejects(search('', opts), /Quota exceeded/);
 });
 
+test('strips HTML tags from API error messages', async () => {
+  stub([{ status: 404, body: { error: { errors: [{
+    message: "The playlist identified with the request's <code>playlistId</code> parameter cannot be found."
+  }] } } }]);
+  await assert.rejects(search('', opts), (err) =>
+    err.message === "The playlist identified with the request's playlistId parameter cannot be found." &&
+    err.status === 404 &&
+    err.details.errors[0].message.includes('<code>'));
+});
+
 test('rejects on a non-2xx response without a JSON body', async () => {
   stub([{ status: 502, body: '<html>Bad gateway</html>' }]);
   await assert.rejects(search('', opts), (err) => /status 502/.test(err.message) && err.status === 502);
