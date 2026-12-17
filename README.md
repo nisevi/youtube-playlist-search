@@ -29,7 +29,7 @@ A key used in a browser app is visible to anyone who opens the page. For that ca
 ```javascript
 import search from 'youtube-playlist-search';
 
-const { items, pageInfo } = await search('retro', {
+const { items, pageInfo } = await search('fowler', {
   key: process.env.YT_API_KEY,
   playlistId: 'PLH99prTh-VPqO7ld0o2Sny6bLxpf80Js0'
 });
@@ -40,7 +40,7 @@ console.log(items.map((video) => video.title));
 Search the whole playlist instead of a single page:
 
 ```javascript
-const { items } = await search('retro', {
+const { items } = await search('fowler', {
   key: process.env.YT_API_KEY,
   playlistId: 'PLH99prTh-VPqO7ld0o2Sny6bLxpf80Js0',
   allPages: true,
@@ -53,10 +53,35 @@ An empty term (`''`) returns every video of the page (or of the whole playlist w
 The legacy callback style is still supported:
 
 ```javascript
-search('retro', options, (err, items, pageInfo) => {
+search('fowler', options, (err, items, pageInfo) => {
   if (err) return console.error(err);
   console.log(items);
 });
+```
+
+## Examples
+
+Two runnable examples live in [`examples/`](examples). Both import the library from this repo, so they also work as a quick check of local changes.
+
+**Command line** ([`examples/node/search.mjs`](examples/node/search.mjs)):
+
+```sh
+YT_API_KEY=your-key node examples/node/search.mjs PLH99prTh-VPqO7ld0o2Sny6bLxpf80Js0 fowler --all
+```
+
+It prints each matching video with its position and link. Without `--all`, it only searches the first page.
+
+**Browser** ([`examples/browser/index.html`](examples/browser/index.html)): a search form with result cards and no build step. Serve the repo root and open the page:
+
+```sh
+python3 -m http.server 8000
+# then open http://localhost:8000/examples/browser/
+```
+
+Enter your API key, a playlist ID and a search text. In your own page, import the package from a CDN instead of the local file:
+
+```javascript
+import search from 'https://cdn.jsdelivr.net/npm/youtube-playlist-search@2.0.0/+esm';
 ```
 
 ## Options
