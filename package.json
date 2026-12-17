@@ -1,7 +1,7 @@
 {
   "name": "youtube-playlist-search",
   "version": "2.0.0",
-  "description": "Searches over title and description of videos in an specific playlist.",
+  "description": "Searches over the title and description of the videos in a specific YouTube playlist.",
   "type": "module",
   "main": "index.js",
   "types": "index.d.ts",
@@ -16,7 +16,7 @@
     "index.d.ts"
   ],
   "engines": {
-    "node": ">=18"
+    "node": ">=20"
   },
   "scripts": {
     "test": "node --test"

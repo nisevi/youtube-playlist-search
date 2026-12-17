@@ -1,6 +1,6 @@
 [![npm version](https://badge.fury.io/js/youtube-playlist-search.svg)](https://badge.fury.io/js/youtube-playlist-search)
 [![CI](https://github.com/nisevi/youtube-playlist-search/actions/workflows/ci.yml/badge.svg)](https://github.com/nisevi/youtube-playlist-search/actions/workflows/ci.yml)
-[![FOSSA Status](https://app.fossa.io/api/projects/git%2Bgithub.com%2Fnisevi%2Fyoutube-playlist-search.svg?type=shield)](https://app.fossa.io/projects/git%2Bgithub.com%2Fnisevi%2Fyoutube-playlist-search?ref=badge_shield)
+[![FOSSA Status](https://app.fossa.com/api/projects/git%2Bgithub.com%2Fnisevi%2Fyoutube-playlist-search.svg?type=shield)](https://app.fossa.com/projects/git%2Bgithub.com%2Fnisevi%2Fyoutube-playlist-search?ref=badge_shield)
 
 # youtube-playlist-search
 
@@ -8,15 +8,15 @@ Searches over the title and description of the videos in a specific YouTube play
 
 The library fetches the playlist through the [playlistItems YouTube Data API](https://developers.google.com/youtube/v3/docs/playlistItems) and filters the videos locally: a video matches when its title **or** its description contains the search term (case-insensitive, plain text, no regex).
 
-Zero dependencies. Works in Node.js 18+ and in modern browsers (it uses the global `fetch`).
+Zero dependencies. Works in Node.js 20+ and in modern browsers (it uses the global `fetch`).
 
-# Installation
+## Installation
 
 ```sh
 npm install youtube-playlist-search
 ```
 
-# Getting an API key
+## Getting an API key
 
 1. In the [Google Cloud console](https://console.cloud.google.com/), create or select a project.
 2. Enable the [YouTube Data API v3](https://console.cloud.google.com/apis/library/youtube.googleapis.com) for it.
@@ -24,7 +24,7 @@ npm install youtube-playlist-search
 
 A key used in a browser app is visible to anyone who opens the page. For that case, create a separate key with the **Websites** application restriction set to your domain. Keep unrestricted keys on the server or in local scripts.
 
-# Usage
+## Usage
 
 ```javascript
 import search from 'youtube-playlist-search';
@@ -59,7 +59,7 @@ search('retro', options, (err, items, pageInfo) => {
 });
 ```
 
-# Options
+## Options
 
 | Option       | Type    | Default                    | Description |
 |--------------|---------|----------------------------|-------------|
@@ -71,7 +71,7 @@ search('retro', options, (err, items, pageInfo) => {
 | `allPages`   | boolean | `false`                    | Follow `nextPageToken` and search the entire playlist. Each page is one API request. |
 | `maxPages`   | number  | unlimited                  | Upper bound on pages fetched when `allPages` is `true`. |
 
-# Result
+## Result
 
 The promise resolves to `{ items, pageInfo }`.
 
@@ -79,7 +79,7 @@ Each item has: `id`, `link`, `kind`, `etag`, `publishedAt`, `channelId`, `channe
 
 `pageInfo` has: `totalResults`, `resultsPerPage`, `nextPageToken`, `prevPageToken`, `pagesFetched`.
 
-# Errors
+## Errors
 
 API errors reject the promise (or reach the callback) with an `Error` that has:
 
@@ -95,23 +95,31 @@ Common cases:
 | `403`  | The YouTube Data API is not enabled for the key's project, the key is restricted elsewhere, or the daily quota is exhausted. |
 | `404`  | The playlist does not exist or is private. |
 
-# Quota
+## Quota
 
 Each call to `playlistItems` costs 1 unit of the [YouTube Data API quota](https://developers.google.com/youtube/v3/getting-started#quota), which is 10,000 units per day by default. A normal search is one call. With `allPages`, it is one call per page: a playlist of 143 videos with `maxResults: 50` costs 3 units. Use `maxPages` to cap it.
 
 TypeScript types are included.
 
-# Migrating from 1.x
+## Migrating from 1.x
 
-- The package is now ESM-only and requires Node.js 18+. Use `import search from 'youtube-playlist-search'`.
+- The package is now ESM-only and requires Node.js 20+. Use `import search from 'youtube-playlist-search'`.
 - The function returns a promise resolving to `{ items, pageInfo }`. Callbacks still receive `(err, items, pageInfo)` as before.
 - The search term is matched as plain text. In 1.x it was used as a regular expression, so terms like `c++` threw an error and consecutive matches could be skipped.
 - The title and description are matched separately, so a match can no longer span the end of the title and the start of the description.
 - A `part` without `snippet` now rejects with a clear error instead of crashing.
 - New `allPages` and `maxPages` options.
 
+## Development
+
+```sh
+npm test
+```
+
+Runs the test suite with the built-in `node --test` runner. Tests stub `fetch`, so no network or API key is needed. CI runs them on Node.js 20, 22 and 24.
+
 ## License
 
 MIT
 
-[![FOSSA Status](https://app.fossa.io/api/projects/git%2Bgithub.com%2Fnisevi%2Fyoutube-playlist-search.svg?type=large)](https://app.fossa.io/projects/git%2Bgithub.com%2Fnisevi%2Fyoutube-playlist-search?ref=badge_large)
+[![FOSSA Status](https://app.fossa.com/api/projects/git%2Bgithub.com%2Fnisevi%2Fyoutube-playlist-search.svg?type=large)](https://app.fossa.com/projects/git%2Bgithub.com%2Fnisevi%2Fyoutube-playlist-search?ref=badge_large)
