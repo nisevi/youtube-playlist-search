@@ -16,6 +16,14 @@ Zero dependencies. Works in Node.js 18+ and in modern browsers (it uses the glob
 npm install youtube-playlist-search
 ```
 
+# Getting an API key
+
+1. In the [Google Cloud console](https://console.cloud.google.com/), create or select a project.
+2. Enable the [YouTube Data API v3](https://console.cloud.google.com/apis/library/youtube.googleapis.com) for it.
+3. In [Credentials](https://console.cloud.google.com/apis/credentials), choose **Create credentials → API key** and restrict it to **YouTube Data API v3**.
+
+A key used in a browser app is visible to anyone who opens the page. For that case, create a separate key with the **Websites** application restriction set to your domain. Keep unrestricted keys on the server or in local scripts.
+
 # Usage
 
 ```javascript
@@ -58,7 +66,7 @@ search('retro', options, (err, items, pageInfo) => {
 | `key`        | string  | —                          | **Required.** Your API key from the [Google developer console](https://console.developers.google.com/apis/credentials). |
 | `playlistId` | string  | —                          | **Required.** ID of the playlist to search. |
 | `maxResults` | number  | `30`                       | Items requested per page, `0` to `50`. The filter runs after fetching, so a page can return fewer matches. |
-| `part`       | string  | `'snippet,contentDetails'` | `playlistItem` parts to request. Must include `snippet`. Each part costs [quota](https://developers.google.com/youtube/v3/getting-started#quota). |
+| `part`       | string  | `'snippet,contentDetails'` | `playlistItem` parts to request. Must include `snippet`. |
 | `pageToken`  | string  | —                          | Page to fetch, taken from `pageInfo.nextPageToken` / `prevPageToken` of a previous call. |
 | `allPages`   | boolean | `false`                    | Follow `nextPageToken` and search the entire playlist. Each page is one API request. |
 | `maxPages`   | number  | unlimited                  | Upper bound on pages fetched when `allPages` is `true`. |
@@ -71,7 +79,25 @@ Each item has: `id`, `link`, `kind`, `etag`, `publishedAt`, `channelId`, `channe
 
 `pageInfo` has: `totalResults`, `resultsPerPage`, `nextPageToken`, `prevPageToken`, `pagesFetched`.
 
-Errors from the API reject the promise with an `Error` whose `message` is the API message, plus `status` (HTTP status) and `details` (the raw API error object).
+# Errors
+
+API errors reject the promise (or reach the callback) with an `Error` that has:
+
+- `message`: the API's message, with HTML tags removed.
+- `status`: the HTTP status.
+- `details`: the raw API error object, untouched.
+
+Common cases:
+
+| Status | Cause |
+|--------|-------|
+| `400`  | Invalid API key, or a malformed `playlistId`. |
+| `403`  | The YouTube Data API is not enabled for the key's project, the key is restricted elsewhere, or the daily quota is exhausted. |
+| `404`  | The playlist does not exist or is private. |
+
+# Quota
+
+Each call to `playlistItems` costs 1 unit of the [YouTube Data API quota](https://developers.google.com/youtube/v3/getting-started#quota), which is 10,000 units per day by default. A normal search is one call. With `allPages`, it is one call per page: a playlist of 143 videos with `maxResults: 50` costs 3 units. Use `maxPages` to cap it.
 
 TypeScript types are included.
 
